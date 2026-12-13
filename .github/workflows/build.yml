@@ -1,0 +1,43 @@
+
+name: Build Windows EXE
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '**.py'
+      - '.github/workflows/build.yml'
+
+jobs:
+  build:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install pyinstaller mysql-connector-python
+
+      - name: Build EXE
+        shell: pwsh
+        run: |
+          $main = Get-ChildItem -Path . -Filter main.py -Recurse | Select-Object -First 1
+          if (-not $main) { throw "main.py not found" }
+          Set-Location $main.DirectoryName
+          python -m PyInstaller --noconfirm --clean --onefile --windowed --name Calculator --collect-all mysql.connector main.py
+          Copy-Item config.example.json dist/config.example.json
+          Copy-Item schema.sql dist/schema.sql
+
+      - name: Upload EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: Calculator-Windows
+          path: '**/dist/*'
